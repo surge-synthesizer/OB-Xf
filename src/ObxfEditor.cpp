@@ -726,16 +726,15 @@ void ObxfAudioProcessorEditor::syncUIFromState()
     for (int i = 0; i < NUM_MATRIX_ROWS; ++i)
     {
         const auto &row = vm.rows[i];
-        const auto &[destWidget, destName, amtWidget, amtName, source, idx] =
-            mpeMatrixWidgetDefs[i];
+        const auto &def = mpeMatrixWidgetDefs[i];
 
-        if (auto *m = getWidget<ButtonList>(destWidget))
+        if (auto *m = getWidget<ButtonList>(def.destWidget))
         {
-            m->setSelectedItemIndex(matrixTargetToMenuIndex(source, row.target),
+            m->setSelectedItemIndex(matrixTargetToMenuIndex(def.source, row.target),
                                     juce::dontSendNotification);
         }
 
-        if (auto *k = getWidget<Knob>(amtWidget))
+        if (auto *k = getWidget<Knob>(def.amountWidget))
         {
             k->setValue(row.depth, juce::dontSendNotification);
         }
