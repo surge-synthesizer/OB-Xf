@@ -21,7 +21,7 @@
 
 #include <juce_core/juce_core.h>
 #include <juce_audio_processors/juce_audio_processors.h>
-#include <fmt/core.h>
+#include <fmt/format.h>
 #include "filesystem/import.h"
 
 #include "Program.h"
