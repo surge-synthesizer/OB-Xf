@@ -231,7 +231,7 @@ void ObxfAudioProcessorEditor::createMenu()
         auto &smoothing = processor.getSynth().getMotherboard()->mpeBendSmoothingMs;
         const auto current = smoothing.load();
 
-        mpeMenu.addSectionHeader(toOSCase("Glide Smoothing"));
+        mpeMenu.addSectionHeader("Glide Smoothing");
 
         for (const int ms : {0, 25, 50, 100})
         {
@@ -382,12 +382,13 @@ void ObxfAudioProcessorEditor::createMenu()
                 (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
                     ? ""
                     : " (Plugin)";
-            menuZoomMenu.addItem(
-                fmt::format("Enabled{}", plugin), true, ms == Utils::MenuScaleMode::WITH_PLUGIN,
-                [w = juce::Component::SafePointer(this)]() {
-                    if (w)
-                        w->utils.setMenuScaleMode(Utils::MenuScaleMode::WITH_PLUGIN);
-                });
+            menuZoomMenu.addItem(toOSCase(fmt::format("Enabled{}", plugin)), true,
+                                 ms == Utils::MenuScaleMode::WITH_PLUGIN,
+                                 [w = juce::Component::SafePointer(this)]() {
+                                     if (w)
+                                         w->utils.setMenuScaleMode(
+                                             Utils::MenuScaleMode::WITH_PLUGIN);
+                                 });
             sizeMenu.addSubMenu(toOSCase("Menu Scaling"), menuZoomMenu);
 
 #ifndef JUCE_MAC
@@ -395,7 +396,7 @@ void ObxfAudioProcessorEditor::createMenu()
                 (processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
                     ? "Operating System"
                     : "Host";
-            menuZoomMenu.addItem(fmt::format("Enabled ({})", host), true,
+            menuZoomMenu.addItem(toOSCase(fmt::format("Enabled ({})", host)), true,
                                  ms == Utils::MenuScaleMode::WITH_OS,
                                  [w = juce::Component::SafePointer(this)]() {
                                      if (w)
