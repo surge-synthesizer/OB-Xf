@@ -53,7 +53,7 @@ struct AboutScreen final : juce::Component
     {
         [this]() { juce::SystemClipboard::copyTextToClipboard(clipboardMsg); },
         []() { juce::URL("https://github.com/surge-synthesizer/OB-Xf").launchInDefaultBrowser(); },
-        []() { juce::URL("https://discord.gg/aFQDdMV").launchInDefaultBrowser(); },
+        []() { juce::URL("https://discord.gg/spGANHw").launchInDefaultBrowser(); },
         []() { juce::URL("https://www.gnu.org/licenses/gpl-3.0-standalone.html").launchInDefaultBrowser(); },
         []() { juce::URL("https://cleveraudio.org").launchInDefaultBrowser(); },
         []() { juce::URL("https://lv2plug.in").launchInDefaultBrowser(); },
