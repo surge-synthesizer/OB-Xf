@@ -305,7 +305,7 @@ void ObxfAudioProcessorEditor::createMenu()
             // when the juce LV2 lets-print-our-state-at-build-time
             // nonsense runs ahd hits load theme because it makes an
             // editor without an xvfb. And then crashes our pipelines.
-            dispArea = pd->userArea.toFloat();
+            dispArea = pd->userBounds;
         }
 
         for (int i = 0; i < numScaleFactors; i++)
