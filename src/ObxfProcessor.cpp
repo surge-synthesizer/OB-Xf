@@ -754,13 +754,33 @@ void ObxfAudioProcessor::mutatePatch()
 
 void ObxfAudioProcessor::randomizePatch()
 {
+    auto &ph = paramCoordinator->getParameterUpdateHandler();
+    std::vector<juce::RangedAudioParameter *> params;
+    params.reserve(ParameterList.size());
+
+    for (const auto &info : ParameterList)
+    {
+        if (auto *p = ph.getParameter(info.ID))
+            params.push_back(p);
+    }
+
+    ph.recordUndoableParameterValues(params);
+    ph.setSuppressGestureToUndo(true);
     paramAlgos->randomize();
+    ph.setSuppressGestureToUndo(false);
+
     sendChangeMessage();
 }
 
 void ObxfAudioProcessor::panSetter(PanAlgos alg)
 {
+    auto &ph = paramCoordinator->getParameterUpdateHandler();
+
+    ph.recordUndoableParameterValues(paramAlgos->getPanParams());
+    ph.setSuppressGestureToUndo(true);
     paramAlgos->voicePanSetter(alg);
+    ph.setSuppressGestureToUndo(false);
+
     sendChangeMessage();
 }
 

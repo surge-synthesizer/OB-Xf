@@ -96,6 +96,8 @@ class ParameterUpdateHandler : public juce::AudioProcessorParameter::Listener
         }
     }
 
+    void recordUndoableParameterValues(const std::vector<juce::RangedAudioParameter *> &params);
+
     void undo();
     // TODO: Redo
     void redo();
