@@ -793,8 +793,10 @@ void Utils::rescanPatchTree()
         [this, &midiFolderIdx](auto node) -> bool {
             if (node->isFolder)
             {
+                // an empty folder's childRange is {INT_MAX, INT_MIN}
                 if (midiFolderIdx == 0 && node->locationType == LocationType::USER &&
-                    node->displayName.compare("MIDI Programs") == 0)
+                    node->displayName.compare("MIDI Programs") == 0 &&
+                    node->childRange.first <= node->childRange.second)
                 {
                     numMidiPrograms = node->childRange.second - node->childRange.first + 1;
                     midiFolderIdx = 1;
