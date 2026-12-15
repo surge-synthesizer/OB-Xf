@@ -579,9 +579,7 @@ void ObxfAudioProcessorEditor::MenuActionCallback(int action)
 
         if (lsp && lsp->locationType == Utils::LocationType::USER)
         {
-            auto llp = lsp->index;
-            auto &curPatch = utils.patchesAsLinearList[llp];
-            const auto patchName = curPatch->file.getFileNameWithoutExtension();
+            const auto patchName = lsp->file.getFileNameWithoutExtension();
 
             juce::AlertWindow::showOkCancelBox(
                 juce::AlertWindow::WarningIcon, "Delete Patch",
@@ -589,17 +587,24 @@ void ObxfAudioProcessorEditor::MenuActionCallback(int action)
                     "\n\nThis cannot be undone!",
                 "Yes", "No", nullptr,
                 juce::ModalCallbackFunction::create(
-                    [this, llp, safeThis = juce::Component::SafePointer(this)](int result) mutable {
-                        if (result == 1 && safeThis)
+                    [this, lsp, safeThis = juce::Component::SafePointer(this)](int result) {
+                        if (result == 1 && safeThis && lsp->file.deleteFile())
                         {
-                            auto &curPatch = utils.patchesAsLinearList[llp];
-                            const auto success = curPatch->file.deleteFile();
+                            utils.rescanPatchTree();
 
-                            if (success)
+                            // Without factory patches the first user patch has nothing before it
+                            const auto prev =
+                                std::min(lsp->index - 1,
+                                         static_cast<int>(utils.patchesAsLinearList.size()) - 1);
+
+                            if (prev < 0)
                             {
-                                utils.rescanPatchTree();
-                                llp -= 1;
-                                utils.loadPatch(utils.patchesAsLinearList[llp]);
+                                utils.initializePatch();
+                                processor.processActiveProgramChanged();
+                            }
+                            else
+                            {
+                                utils.loadPatch(utils.patchesAsLinearList[prev]);
                             }
                         }
                     }));

@@ -201,11 +201,11 @@ void ObxfAudioProcessorEditor::nextProgram()
 
 void ObxfAudioProcessorEditor::prevProgram()
 {
-    auto llp = processor.lastLoadedProgram;
-    auto nlp = llp - 1;
+    const auto last = static_cast<int>(utils.patchesAsLinearList.size()) - 1;
+    auto nlp = std::min(processor.lastLoadedProgram - 1, last);
     if (nlp < -1)
     {
-        nlp = utils.patchesAsLinearList.size() - 1;
+        nlp = last;
     }
     if (nlp == -1)
     {

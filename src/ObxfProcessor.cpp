@@ -468,6 +468,8 @@ int ObxfAudioProcessor::resetLastLoadedProgramByName(const std::string &nm,
         }
     }
 
+    // the old index may now point past the end of a rescanned list
+    resetLastLoadedProgramTo(-1);
     return -1;
 }
 
