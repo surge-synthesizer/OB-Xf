@@ -231,6 +231,30 @@ void ParameterUpdateHandler::parameterGestureChanged(int idx, bool b)
     }
 }
 
+void ParameterUpdateHandler::recordUndoableParameterValues(
+    const std::vector<juce::RangedAudioParameter *> &params)
+{
+    std::vector<std::pair<juce::String, float>> before;
+    before.reserve(params.size());
+
+    for (auto *p : params)
+        before.emplace_back(p->paramID, p->getValue());
+
+    recordUndoableAction([this, before] {
+        juce::ScopedValueSetter<bool> supress(supressGestureToUndo, true);
+
+        for (const auto &[id, value] : before)
+        {
+            if (auto *p = getParameter(id))
+            {
+                p->beginChangeGesture();
+                p->setValueNotifyingHost(value);
+                p->endChangeGesture();
+            }
+        }
+    });
+}
+
 void ParameterUpdateHandler::undo()
 {
     if (undoStack.empty())
