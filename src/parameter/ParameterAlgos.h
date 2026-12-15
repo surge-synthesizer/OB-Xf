@@ -19,6 +19,9 @@
 #ifndef OBXF_SRC_PARAMETER_PARAMETERALGOS_H
 #define OBXF_SRC_PARAMETER_PARAMETERALGOS_H
 
+#include <algorithm>
+#include <numeric>
+
 #include "ParameterCoordinator.h"
 
 enum PanAlgos
@@ -45,30 +48,41 @@ struct ParameterAlgos
     {
     }
 
-    void mutate(Program &program, MutateMask what)
+    // Returns false if no section could be mutated, e.g. no patches are installed.
+    bool mutate(Program &program, MutateMask what)
     {
-        std::uniform_int_distribution<> distPL(0, utils.patchesAsLinearList.size() - 1);
-        std::vector<int> indices;
-        auto tempProg = Program();
+        const auto &patches = utils.patchesAsLinearList;
+
+        if (patches.empty())
+            return false;
+
+        // Each mutate section draws the next patch from a shuffled pool of programs
+        // picks don't repeat until there are more sections than patches
+        // unloadable files are skipped
+        std::vector<size_t> order(patches.size());
+        std::iota(order.begin(), order.end(), 0);
+        std::shuffle(order.begin(), order.end(), rng);
+
+        size_t next{0};
+        bool mutated{false};
 
         for (int i = 0; i < NUM_SECTIONS_TO_MUTATE; i++)
         {
             if (what.test(i))
             {
-                // grab a patch index for each section we want to mutate
-                // make it non-repeating random picks
-                auto n = distPL(rng);
+                Program tempProg;
+                bool loaded{false};
 
-                while (std::find(std::begin(indices), std::end(indices), n) != indices.end())
+                for (size_t tries = 0; tries < order.size() && !loaded; ++tries)
                 {
-                    n = distPL(rng);
+                    tempProg.setToDefaultPatch();
+                    loaded = utils.loadPatch(patches[order[next++ % order.size()]]->file, tempProg);
                 }
 
-                indices.push_back(n);
+                if (!loaded)
+                    return mutated;
 
-                // load the patch
-                auto p = utils.patchesAsLinearList[n];
-                utils.loadPatch(p->file, tempProg);
+                mutated = true;
 
                 // copy only parameters belonging to a particular mutate section (osc, filter, etc.)
                 for (auto &p : program.values)
@@ -86,6 +100,8 @@ struct ParameterAlgos
                 }
             }
         }
+
+        return mutated;
     }
 
     constexpr float stTo01(float x) { return (x + 24.0f) / 48.0f; }

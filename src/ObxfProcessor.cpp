@@ -741,6 +741,9 @@ void ObxfAudioProcessor::mutatePatch()
         before.emplace_back(p.first, p.second.load());
     }
 
+    if (!paramAlgos->mutate(activeProgram, mutateSections))
+        return;
+
     paramCoordinator->getParameterUpdateHandler().recordUndoableAction([this, before] {
         for (auto &[id, val] : before)
             activeProgram.setValueById(id, val);
@@ -749,7 +752,6 @@ void ObxfAudioProcessor::mutatePatch()
         sendChangeMessage();
     });
 
-    paramAlgos->mutate(activeProgram, mutateSections);
     processActiveProgramChanged();
     sendChangeMessage();
 }
