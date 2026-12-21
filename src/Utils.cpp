@@ -24,9 +24,23 @@
 #include "Utils.h"
 
 #include <algorithm>
+#include <iostream>
 
 namespace
 {
+// no home directory (a service with no HOME and no account): keep user data in a temp folder
+juce::File noHomeFolder(const char *why)
+{
+    static const juce::File folder = [why] {
+        auto f =
+            Utils::fsPathToJuceFile(sst::plugininfra::paths::createTemporaryDirectory("OB-Xf"));
+        std::cerr << "OB-Xf: " << why << ". Keeping user data in " << f.getFullPathName()
+                  << " until it is cleared." << std::endl;
+        return f;
+    }();
+    return folder;
+}
+
 #if JUCE_IOS
 void copyDirectoryContents(const juce::File &sourceRoot, const juce::File &destRoot)
 {
@@ -146,9 +160,17 @@ juce::File Utils::getSystemFactoryFolder()
 
 juce::File Utils::getLocalFactoryFolder()
 {
-    auto pt = sst::plugininfra::paths::bestLibrarySharedVendorFolderPathFor("Surge Synth Team",
-                                                                            "OB-Xf", true);
-    return fsPathToJuceFile(pt);
+    try
+    {
+        auto pt = sst::plugininfra::paths::bestLibrarySharedVendorFolderPathFor("Surge Synth Team",
+                                                                                "OB-Xf", true);
+        return fsPathToJuceFile(pt);
+    }
+    catch (const std::runtime_error &)
+    {
+        // no home: never a real folder, but follows the user folder so it warns only once
+        return getDocumentFolder().getChildFile("Local Factory");
+    }
 }
 
 juce::File Utils::getDocumentFolder()
@@ -173,8 +195,16 @@ juce::File Utils::getDocumentFolder()
         return juce::File(result).getChildFile("Surge Synth Team").getChildFile("OB-Xf");
     }
 
-    auto path =
-        sst::plugininfra::paths::bestDocumentsVendorFolderPathFor("Surge Synth Team", "OB-Xf");
+    fs::path path;
+    try
+    {
+        path =
+            sst::plugininfra::paths::bestDocumentsVendorFolderPathFor("Surge Synth Team", "OB-Xf");
+    }
+    catch (const std::runtime_error &e)
+    {
+        return noHomeFolder(e.what());
+    }
     auto folder = fsPathToJuceFile(path);
 
     if (folder.isSymbolicLink())
