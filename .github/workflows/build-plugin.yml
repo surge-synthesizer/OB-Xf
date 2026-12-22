@@ -195,6 +195,39 @@ jobs:
         run: |
           ./build/src/tests/obxf-tests_artefacts/Release/obxf-tests
 
+  build_python:
+    name: Build - Python bindings (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Prepare for JUCE
+        uses: surge-synthesizer/sst-githubactions/prepare-for-juce@main
+        with:
+          os: ${{ runner.os }}
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Configure
+        run: |
+          cmake -S . -B ./build -GNinja -DCMAKE_BUILD_TYPE=Release -DCOPY_PLUGIN_AFTER_BUILD=FALSE -DGITHUB_ACTIONS_BUILD=TRUE -DOBXF_BUILD_PYTHON_BINDINGS=TRUE -DPython_EXECUTABLE="${{ steps.python.outputs.python-path }}"
+
+      - name: Build Python module
+        run: |
+          cmake --build ./build --target obxfpy --parallel 3
+
+      - name: Check Python module
+        run: |
+          python -m pip install numpy
+          PYTHONPATH=./build/src/obxf-python python src/obxf-python/smoke_test.py
+
   build_plugin_docker:
     name: Build - Docker Ubuntu 22 ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
