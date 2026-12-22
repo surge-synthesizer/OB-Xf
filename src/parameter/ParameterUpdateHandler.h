@@ -27,6 +27,7 @@
 #include "ParameterList.h"
 #include "FIFO.h"
 
+#include <atomic>
 #include <unordered_map>
 #include <deque>
 #include <utility>
@@ -104,9 +105,10 @@ class ParameterUpdateHandler : public juce::AudioProcessorParameter::Listener
 
   private:
     static constexpr int UNDO_STACK_SIZE = 100;
-    static constexpr int FIFO_SIZE = 128;
+    static constexpr int FIFO_SIZE = 1024;
 
     FIFO<FIFO_SIZE> fifo;
+    std::atomic<bool> fifoOverflowed{false};
 
     std::vector<ParameterInfo> parameters;
     ObxfAudioProcessor &audioProcessor;

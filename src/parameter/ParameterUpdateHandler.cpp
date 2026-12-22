@@ -133,23 +133,10 @@ bool ParameterUpdateHandler::removeParameterCallback(const juce::String &ID,
     return true;
 }
 
-void ParameterUpdateHandler::updateParameters(const bool force)
+void ParameterUpdateHandler::updateParameters(bool force)
 {
-    if (force)
-    {
-        std::lock_guard<std::mutex> cblg(callbackMutex);
-
-        std::for_each(callbacks.begin(), callbacks.end(), [this](auto &p) {
-            if (auto *param = getParameter(p.first))
-            {
-                float value = param->getValue();
-
-                OBLOG(paramSet, "FORCE: " << p.first << "=" << value);
-                for (auto &[_, cb] : p.second)
-                    cb(value, true);
-            }
-        });
-    }
+    // a dropped push leaves stale values queued, so resync everything from the params
+    force = fifoOverflowed.exchange(false) || force;
 
     auto newParam = fifo.popParameter();
     while (newParam.first)
@@ -167,6 +154,23 @@ void ParameterUpdateHandler::updateParameters(const bool force)
             }
         }
         newParam = fifo.popParameter();
+    }
+
+    // after the drain, since queued values can be older than the params
+    if (force)
+    {
+        std::lock_guard<std::mutex> cblg(callbackMutex);
+
+        std::for_each(callbacks.begin(), callbacks.end(), [this](auto &p) {
+            if (auto *param = getParameter(p.first))
+            {
+                float value = param->getValue();
+
+                OBLOG(paramSet, "FORCE: " << p.first << "=" << value);
+                for (auto &[_, cb] : p.second)
+                    cb(value, true);
+            }
+        });
     }
 }
 
@@ -194,6 +198,7 @@ void ParameterUpdateHandler::queueParameterChange(const juce::String &paramID, f
     if (!status)
     {
         OBLOG(params, "Parameter " << paramID << " was not pushed to FIFO queue successfully!");
+        fifoOverflowed.store(true);
     }
 }
 
