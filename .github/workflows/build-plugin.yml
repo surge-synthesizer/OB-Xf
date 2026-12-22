@@ -258,6 +258,10 @@ jobs:
           maxGlibc: "2.35"
           maxGlibcxx: "3.4.30"
 
+      - name: Test install-to-home from the zip
+        run: |
+          scripts/installer_linux/test_install_to_home.sh "$(ls ./build/installer/ob-xf-Linux*.zip)"
+
       - name: Upload artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4

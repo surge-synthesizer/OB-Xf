@@ -4,8 +4,8 @@ This page contains a copy of OB-Xf built from the head of the repository. We con
 
 To install on your system, download the appropriate installer (dmg, exe, deb) and run it.
 
-We also provide a ZIP archive for Windows and Linux, but when using these you are responsible for placing the assets from the assets.zip file to the right location on your system. If you take this route and get it wrong, run the standalone and it will show you where it attempted to look for assets.
+On Linux, if you would rather not install a deb, download the Linux ZIP archive, unzip it, and run `bash install-to-home.sh` from the unzipped folder. This installs the plugins, the standalone, and the factory patches and themes in your home directory, without sudo.
 
-We have a few items left to do between beta and a 1.0, including finishing MIDI learn UI/UX and resolving other bugs in the beta period, but the synth is stable now.
+We also provide a ZIP archive for Windows, but when using it you are responsible for placing the assets from the assets.zip file to the right location on your system. If you take this route and get it wrong, run the standalone and it will show you where it attempted to look for assets.
 
 Enjoy!
