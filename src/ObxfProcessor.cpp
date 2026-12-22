@@ -702,6 +702,7 @@ void ObxfAudioProcessor::initializeUtilsCallbacks()
     };
 
     utils->getProgramStateInformation = [this](juce::MemoryBlock &mb) {
+        midiHandler.snapLags();
         state->getProgramStateInformation(mb);
     };
 
@@ -726,6 +727,12 @@ void ObxfAudioProcessor::initializeCallbacks()
 
 void ObxfAudioProcessor::mutatePatch()
 {
+    // edits still queued for the audio thread aren't in the active program yet
+    for (auto *param : ObxfParams(*this))
+    {
+        activeProgram.setValueById(param->paramID, param->convertTo0to1(param->get()));
+    }
+
     std::vector<std::pair<juce::String, float>> before;
     before.reserve(activeProgram.values.size());
 

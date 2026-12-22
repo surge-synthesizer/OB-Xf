@@ -12,10 +12,12 @@ target_sources(obxf-tests PRIVATE
     smoother.cpp
     engine.cpp
     obxd_import.cpp
-    ${CMAKE_SOURCE_DIR}/src/state/ObxdImporter.cpp
+    state.cpp
+    ${OBXF_ENGINE_SOURCES}
 )
 
 target_include_directories(obxf-tests PRIVATE
+    $<TARGET_PROPERTY:OB-Xf,INCLUDE_DIRECTORIES>
     ${CMAKE_SOURCE_DIR}/src
     ${CMAKE_SOURCE_DIR}/src/engine
     ${CMAKE_SOURCE_DIR}/src/core
@@ -30,25 +32,16 @@ target_include_directories(obxf-tests PRIVATE
 )
 
 target_compile_definitions(obxf-tests PRIVATE
+    $<TARGET_PROPERTY:OB-Xf,COMPILE_DEFINITIONS>
+    JUCE_HEADLESS_PLUGIN_CLIENT=1
+    JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=0
+    OBXF_HEADLESS
     OBXF_FACTORY_PATCH_DIR="${CMAKE_SOURCE_DIR}/assets/installer/Surge Synth Team/OB-Xf/Patches"
 )
 
 target_link_libraries(obxf-tests PRIVATE
     catch2
-
-    juce::juce_core
-    juce::juce_audio_basics
-    juce::juce_audio_processors
-    juce::juce_dsp
-    juce::juce_graphics
-
-    simde
-    fmt
-    sst-cpputils
-    sst-basic-blocks
-    sst-plugininfra
-
-    mts-client
+    obxf-engine-deps
 )
 
 if(MSVC)

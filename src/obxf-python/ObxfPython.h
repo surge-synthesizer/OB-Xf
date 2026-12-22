@@ -66,6 +66,12 @@ class ObxfPyEngine
         {
             it->second(processor.getSynth(), value);
             processor.getActiveProgram().values[juce::String(paramId)] = value;
+
+            // saving reads the param
+            if (auto *param = processor.getParamCoordinator().getParameter(paramId))
+            {
+                param->setValueNotifyingHost(value);
+            }
         }
     }
 

@@ -65,8 +65,8 @@ void StateManager::getActiveProgramStateOnto(juce::XmlElement &xmlState) const
     for (const auto *param : ObxfAudioProcessor::ObxfParams(*audioProcessor))
     {
         const auto &paramId = param->paramID;
-        auto it = prog.values.find(paramId);
-        const float value = (it != prog.values.end()) ? it->second.load() : 0.0f;
+        // the active program lags the params until the audio thread drains the queue
+        const float value = param->convertTo0to1(param->get());
         xmlState.setAttribute(paramId, value);
     }
 
