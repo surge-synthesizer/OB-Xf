@@ -105,7 +105,7 @@ class ParameterUpdateHandler : public juce::AudioProcessorParameter::Listener
 
   private:
     static constexpr int UNDO_STACK_SIZE = 100;
-    static constexpr int FIFO_SIZE = 128;
+    static constexpr int FIFO_SIZE = 1024;
 
     FIFO<FIFO_SIZE> fifo;
     std::atomic<bool> fifoOverflowed{false};
