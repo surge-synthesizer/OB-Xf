@@ -111,6 +111,9 @@ if [[ -z "${SHLIBS}" ]]; then
     SHLIBS="libc6 (>=2.35), libstdc++6 (>=12), libgcc-s1, libfontconfig1, libfreetype6, libasound2"
 fi
 
+# a bare libasound2 can pull an old repo's real one in over libasound2t64
+SHLIBS=$(sed -E 's/(^|, *)libasound2(t64)?( *\([^)]*\))?(,|$)/\1libasound2t64\3 | libasound2\3\4/g' <<< "${SHLIBS}")
+
 # juce dlopens these for the ui and fails without any of them
 DEPENDS="${SHLIBS}"
 for p in libx11-6 libxext6 libxcursor1 libxinerama1 libxrandr2; do
