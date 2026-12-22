@@ -160,7 +160,7 @@ class ObxfPyEngine
 
         MatrixRow row;
         row.source = src;
-        row.target = target;
+        row.target = matrixTargetFromString(target);
         row.depth = depth;
 
         processor.getSynth().getMotherboard()->voiceMatrix.rows[idx] = row;
@@ -205,7 +205,7 @@ class ObxfPyEngine
             py::dict d;
             d["dimension"] = matrixSourceToString(src);
             d["row"] = localIdx;
-            d["target"] = row.target;
+            d["target"] = matrixTargetToString(row.target);
             d["depth"] = row.depth;
 
             result.append(d);
