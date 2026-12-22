@@ -338,13 +338,6 @@ void ObxfAudioProcessor::applyActiveProgramValuesToJUCEParameters()
 
     auto &ph = paramCoordinator->getParameterUpdateHandler();
 
-    if (!ph.isFIFOClear())
-    {
-        OBLOG(params, "Deferring applying for update");
-        juce::Timer::callAfterDelay(50, [this]() { applyActiveProgramValuesToJUCEParameters(); });
-        return;
-    }
-
     ph.setSuppressGestureToUndo(true);
 
     const Program &prog = activeProgram;
