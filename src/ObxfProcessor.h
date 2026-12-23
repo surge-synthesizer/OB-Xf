@@ -123,7 +123,7 @@ class ObxfAudioProcessor final
 
     void setStateInformation(const void *data, int sizeInBytes) override;
 
-    void processActiveProgramChanged();
+    void loadProgram(const Program &program);
     void handleMIDIProgramChange(int programNumber);
 
     MidiMap &getMidiMap() { return bindings; }
@@ -182,7 +182,8 @@ class ObxfAudioProcessor final
 
     bool lockedHQ{false};
 
-    void applyActiveProgramValuesToJUCEParameters();
+    // Leaves the active program's name and other metadata alone
+    void applyProgramValues(const Program &program);
 
     struct ObxfParams
     {

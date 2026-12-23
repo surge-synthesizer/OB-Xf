@@ -217,7 +217,6 @@ void StateManager::setPluginStateInformation(const void *data, int sizeInBytes)
             }
         }
 
-        audioProcessor->processActiveProgramChanged();
         audioProcessor->sendChangeMessage();
     }
 }
@@ -231,28 +230,28 @@ void StateManager::setProgramStateInformation(const void *data, const int sizeIn
         auto verNo = fromHumanReadableVersion(ver.toStdString());
 
         setActiveProgramStateFrom(*e, verNo);
-        audioProcessor->processActiveProgramChanged();
         audioProcessor->sendChangeMessage();
     }
 }
 
 void StateManager::setActiveProgramStateFrom(const juce::XmlElement &pnode, uint64_t versionNumber)
 {
-    auto &program = audioProcessor->getActiveProgram();
-
+    Program program;
     populateProgramFromXml(program, pnode, versionNumber);
 
     auto *mb = audioProcessor->getSynth().getMotherboard();
 
     mb->voiceMatrix.fromElement(pnode.getChildByName("VoiceMatrix"));
     mb->recalculateAllMatrices();
+
+    audioProcessor->loadProgram(program);
 }
 
 bool StateManager::loadFromMemoryBlock(juce::MemoryBlock &mb)
 {
     if (ObxdImporter::isOBXdData(mb.getData(), mb.getSize()))
     {
-        auto &program = audioProcessor->getActiveProgram();
+        Program program;
         std::vector<std::string> warnings;
         if (!ObxdImporter::importSingleOnto(mb.getData(), mb.getSize(), program, &warnings))
         {
@@ -269,7 +268,7 @@ bool StateManager::loadFromMemoryBlock(juce::MemoryBlock &mb)
 
         mb->voiceMatrix.fromElement(nullptr);
         mb->recalculateAllMatrices();
-        audioProcessor->processActiveProgramChanged();
+        audioProcessor->loadProgram(program);
         audioProcessor->sendChangeMessage();
         return true;
     }

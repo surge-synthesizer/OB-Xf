@@ -20,7 +20,9 @@
 
 #include <catch2/catch2.hpp>
 
+#include <atomic>
 #include <map>
+#include <thread>
 
 juce::AudioProcessorEditor *ObxfAudioProcessor::createEditor() { return nullptr; }
 bool ObxfAudioProcessor::hasEditor() const { return false; }
@@ -131,13 +133,90 @@ TEST_CASE("Mutating before audio runs keeps edits in the other sections", "[stat
     juce::ScopedJuceInitialiser_GUI juceInitialiser;
     ObxfAudioProcessor processor;
 
+    auto patch = std::make_shared<Utils::PatchTreeNode>();
+    patch->file =
+        juce::File(OBXF_FACTORY_PATCH_DIR).findChildFiles(juce::File::findFiles, true, "*.fxp")[0];
+    processor.getUtils().patchesAsLinearList = {patch};
+
     const auto edited = editAllParams(processor, 4);
 
-    // with nothing to mutate this passes only if the edits reach the active program
     processor.mutateSections.reset();
+    processor.mutateSections.set(0);
     processor.mutatePatch();
 
-    for (const auto &[id, value] : edited)
+    const auto mutated = paramValues(processor);
+    REQUIRE(mutated != edited);
+
+    for (const auto &info : ParameterList)
+    {
+        if (!info.meta.hasFeature(mutateSectionList[0]))
+        {
+            INFO(info.ID);
+            REQUIRE(mutated.at(info.ID) == Approx(edited.at(info.ID)).margin(tolerance));
+        }
+    }
+
+    processor.getParamCoordinator().getParameterUpdateHandler().undo();
+    requireSame(paramValues(processor), edited);
+}
+
+TEST_CASE("Loading while the audio thread applies older edits gives the loaded values", "[state]")
+{
+    juce::ScopedJuceInitialiser_GUI juceInitialiser;
+    ObxfAudioProcessor source, processor;
+
+    const auto saved = editAllParams(source, 5);
+    juce::MemoryBlock data;
+    source.getStateInformation(data);
+
+    const Program initPatch;
+    auto &updateHandler = processor.getParamCoordinator().getParameterUpdateHandler();
+    std::atomic<bool> running{true};
+    std::thread audio([&] {
+        while (running)
+        {
+            updateHandler.updateParameters();
+            std::this_thread::yield();
+        }
+    });
+
+    int wrongLoads{0}, wrongInits{0};
+
+    for (int i = 0; i < 300; ++i)
+    {
+        editAllParams(processor, 100 + i);
+        processor.setStateInformation(data.getData(), static_cast<int>(data.getSize()));
+
+        for (const auto &[id, value] : paramValues(processor))
+        {
+            if (std::abs(value - saved.at(id)) > tolerance)
+            {
+                ++wrongLoads;
+                break;
+            }
+        }
+
+        editAllParams(processor, 1000 + i);
+        processor.getUtils().initializePatch();
+
+        for (const auto &[id, value] : paramValues(processor))
+        {
+            if (std::abs(value - initPatch.getValueById(id)) > tolerance)
+            {
+                ++wrongInits;
+                break;
+            }
+        }
+    }
+
+    running = false;
+    audio.join();
+    updateHandler.updateParameters();
+
+    REQUIRE(wrongLoads == 0);
+    REQUIRE(wrongInits == 0);
+
+    for (const auto &[id, value] : paramValues(processor))
     {
         INFO(id);
         REQUIRE(processor.getActiveProgram().getValueById(id) == Approx(value).margin(tolerance));
