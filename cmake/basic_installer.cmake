@@ -1,8 +1,9 @@
 # A basic installer setup.
 #
-# This cmake file introduces two targets
+# This cmake file introduces these targets
 #  obxf-staged:      moves all the built assets to a well named directory
 #  obxf-installer:   depends on obxf-staged, builds an installer
+#  obxf-installer-package:   windows only, packages what is already staged
 #
 # Right now obxf-installer builds just the crudest zip file but this is the target
 # on which we will hang the proper installers later
@@ -51,13 +52,22 @@ endif ()
 
 add_dependencies(obxf-installer obxf-staged)
 
-add_custom_command(
-        TARGET obxf-installer
-        POST_BUILD
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-        COMMAND echo "Installing ${output_dir}/${format} to ${OBXF_PRODUCT_DIR}"
-        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/LICENSE ${OBXF_PRODUCT_DIR}/
-)
+set(OBXF_PACKAGE_TARGETS obxf-installer)
+if (WIN32)
+    # obxf-installer restages, which would overwrite the files ci has signed
+    add_custom_target(obxf-installer-package)
+    list(APPEND OBXF_PACKAGE_TARGETS obxf-installer-package)
+endif ()
+
+foreach (PKG ${OBXF_PACKAGE_TARGETS})
+    add_custom_command(
+            TARGET ${PKG}
+            POST_BUILD
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+            COMMAND echo "Installing ${output_dir}/${format} to ${OBXF_PRODUCT_DIR}"
+            COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/LICENSE ${OBXF_PRODUCT_DIR}/
+    )
+endforeach ()
 
 
 find_package(Git)
@@ -86,35 +96,37 @@ if (APPLE)
     )
 elseif (WIN32)
     message(STATUS "Configuring for win installer")
-    add_custom_command(
-        TARGET obxf-installer
-        POST_BUILD
-        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-        COMMAND ${CMAKE_COMMAND} -E make_directory installer
-        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/resources/installer/ZipReadmeWindows.txt ${OBXF_PRODUCT_DIR}/Readme.txt
-        COMMAND 7z a -r installer/${OBXF_ZIP} ${OBXF_PRODUCT_DIR}/
-        COMMAND ${CMAKE_COMMAND} -E echo "ZIP Installer in: installer/${OBXF_ZIP}"
-    )
-    if (TARGET innosetup::compiler)
-        add_dependencies(obxf-installer innosetup::compiler)
+    foreach (PKG ${OBXF_PACKAGE_TARGETS})
         add_custom_command(
-                TARGET obxf-installer
-                POST_BUILD
-                WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-                COMMAND ${CMAKE_COMMAND} -E make_directory installer
-                COMMAND innosetup::compiler
-                /O"${CMAKE_BINARY_DIR}/installer" /F"${OBXF_BASE}" /DName="${TARGET_BASE}"
-                /DNameCondensed="${TARGET_BASE}" /DVersion="${GIT_COMMIT_HASH}"
-                /DID="BBE27B03-BDB9-400E-8AC1-F197B964651A"
-                /DCLAP /DVST3 /DSA
-                /DIcon="${CMAKE_SOURCE_DIR}/resources/installer/logo.ico"
-                /DBanner="${CMAKE_SOURCE_DIR}/resources/installer/banner.png"
-                /DArch=$<TARGET_PROPERTY:innosetup::compiler,ARCH_ID>
-                /DLicense="${CMAKE_SOURCE_DIR}/LICENSE"
-                /DStagedAssets="${OBXF_PRODUCT_DIR}"
-                /DData="${CMAKE_SOURCE_DIR}/assets/installer" "$<TARGET_PROPERTY:innosetup::compiler,INSTALL_SCRIPT>"
+            TARGET ${PKG}
+            POST_BUILD
+            WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+            COMMAND ${CMAKE_COMMAND} -E make_directory installer
+            COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/resources/installer/ZipReadmeWindows.txt ${OBXF_PRODUCT_DIR}/Readme.txt
+            COMMAND 7z a -r installer/${OBXF_ZIP} ${OBXF_PRODUCT_DIR}/
+            COMMAND ${CMAKE_COMMAND} -E echo "ZIP Installer in: installer/${OBXF_ZIP}"
         )
+        if (TARGET innosetup::compiler)
+            add_dependencies(${PKG} innosetup::compiler)
+            add_custom_command(
+                    TARGET ${PKG}
+                    POST_BUILD
+                    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+                    COMMAND ${CMAKE_COMMAND} -E make_directory installer
+                    COMMAND innosetup::compiler
+                    /O"${CMAKE_BINARY_DIR}/installer" /F"${OBXF_BASE}" /DName="${TARGET_BASE}"
+                    /DNameCondensed="${TARGET_BASE}" /DVersion="${GIT_COMMIT_HASH}"
+                    /DID="BBE27B03-BDB9-400E-8AC1-F197B964651A"
+                    /DCLAP /DVST3 /DSA
+                    /DIcon="${CMAKE_SOURCE_DIR}/resources/installer/logo.ico"
+                    /DBanner="${CMAKE_SOURCE_DIR}/resources/installer/banner.png"
+                    /DArch=$<TARGET_PROPERTY:innosetup::compiler,ARCH_ID>
+                    /DLicense="${CMAKE_SOURCE_DIR}/LICENSE"
+                    /DStagedAssets="${OBXF_PRODUCT_DIR}"
+                    /DData="${CMAKE_SOURCE_DIR}/assets/installer" "$<TARGET_PROPERTY:innosetup::compiler,INSTALL_SCRIPT>"
+            )
         endif()
+    endforeach ()
 else ()
     message(STATUS "Basic Installer: Target is installer/${OBXF_ZIP}")
     add_custom_command(
