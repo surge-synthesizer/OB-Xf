@@ -264,3 +264,25 @@ TEST_CASE("MPE matrix edits and loads before audio runs are kept", "[state]")
     REQUIRE(engineRow.depth == row.depth);
     REQUIRE(savedDepth(processor) == Approx(-0.75));
 }
+
+TEST_CASE("Init Patch clears the MPE matrix", "[state]")
+{
+    juce::ScopedJuceInitialiser_GUI juceInitialiser;
+    ObxfAudioProcessor processor;
+
+    juce::AudioBuffer<float> buffer(2, 64);
+    juce::MidiBuffer midi;
+    processor.prepareToPlay(48000.0, 64);
+
+    const auto &engineRow = processor.getSynth().getMotherboard()->voiceMatrix.rows[3];
+
+    processor.pushMatrixRowUpdate(3, {MatrixSource::Lift, MatrixTarget::FilterCutoff, 0.5f});
+    processor.processBlock(buffer, midi);
+    REQUIRE(engineRow.isActive());
+
+    processor.getUtils().initializePatch();
+    REQUIRE_FALSE(processor.matrixRows.get(3).isActive());
+
+    processor.processBlock(buffer, midi);
+    REQUIRE_FALSE(engineRow.isActive());
+}

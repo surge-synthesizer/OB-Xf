@@ -694,6 +694,7 @@ void ObxfAudioProcessor::initializeUtilsCallbacks()
     };
 
     utils->resetPatchToDefault = [this]() {
+        matrixRows.load(VoiceMatrix{});
         loadProgram(Program());
         // we send here since with other patch loads we send
         // inside setStateInformation
