@@ -88,28 +88,7 @@ void ObxfAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer,
 
     paramCoordinator->getParameterUpdateHandler().updateParameters();
 
-    {
-        auto *mb = synth.getMotherboard();
-        auto &vm = mb->voiceMatrix;
-        bool rowsChanged{false};
-
-        while (matrixFifo.hasElement()) [[unlikely]]
-        {
-            auto update = matrixFifo.pop();
-
-            if (update.index >= 0 && update.index < NUM_MATRIX_ROWS)
-            {
-                vm.rows[update.index] = update.row;
-                rowsChanged = true;
-            }
-        }
-
-        // matrix results are cached per voice, so an edited row has to be re-evaluated
-        if (rowsChanged) [[unlikely]]
-        {
-            mb->recalculateAllMatrices();
-        }
-    }
+    applyMatrixChanges();
 
     int samplePos = 0;
     const int numSamples = buffer.getNumSamples();
@@ -304,7 +283,6 @@ void ObxfAudioProcessor::setCurrentProgram(const int index)
     if (index == initPatchSlot)
     {
         utils->initializePatch();
-        processActiveProgramChanged();
 
         return;
     }
@@ -332,7 +310,7 @@ const juce::String ObxfAudioProcessor::getProgramName(const int index)
     return "Program " + juce::String(index);
 }
 
-void ObxfAudioProcessor::applyActiveProgramValuesToJUCEParameters()
+void ObxfAudioProcessor::applyProgramValues(const Program &program)
 {
     juce::ScopedValueSetter<bool> svs(isHostAutomatedChange, false);
 
@@ -340,16 +318,15 @@ void ObxfAudioProcessor::applyActiveProgramValuesToJUCEParameters()
 
     ph.setSuppressGestureToUndo(true);
 
-    const Program &prog = activeProgram;
-
+    // params first: the audio thread writes them back onto the active program
     for (auto *param : ObxfParams(*this))
     {
         if (param)
         {
             const auto &paramId = param->paramID;
-            auto it = prog.values.find(paramId);
+            auto it = program.values.find(paramId);
             const float value =
-                (it != prog.values.end()) ? it->second.load() : param->meta.defaultVal;
+                (it != program.values.end()) ? it->second.load() : param->meta.defaultVal;
 
             auto v = param->convertTo0to1(param->get());
 
@@ -360,15 +337,22 @@ void ObxfAudioProcessor::applyActiveProgramValuesToJUCEParameters()
         }
     }
 
+    for (const auto &[paramId, value] : program.values)
+    {
+        activeProgram.setValueById(paramId, value.load());
+    }
+
     updateHostDisplay(juce::AudioProcessor::ChangeDetails().withNonParameterStateChanged(true));
 
     ph.setSuppressGestureToUndo(false);
+
+    sendChangeMessageWithUndoSuppressed();
 }
 
-void ObxfAudioProcessor::processActiveProgramChanged()
+void ObxfAudioProcessor::loadProgram(const Program &program)
 {
-    applyActiveProgramValuesToJUCEParameters();
-    sendChangeMessageWithUndoSuppressed();
+    activeProgram.copyMetadataFrom(program);
+    applyProgramValues(program);
 }
 
 void ObxfAudioProcessor::sendChangeMessageWithUndoSuppressed()
@@ -413,7 +397,6 @@ void ObxfAudioProcessor::handleMIDIProgramChange(const int programNumber)
         programNumber < utils->numMidiPrograms)
     {
         utils->loadPatch(utils->patchesAsLinearList[utils->firstMidiProgram + programNumber]);
-        processActiveProgramChanged();
     }
 }
 
@@ -711,7 +694,8 @@ void ObxfAudioProcessor::initializeUtilsCallbacks()
     };
 
     utils->resetPatchToDefault = [this]() {
-        activeProgram.setToDefaultPatch();
+        matrixRows.load(VoiceMatrix{});
+        loadProgram(Program());
         // we send here since with other patch loads we send
         // inside setStateInformation
         sendChangeMessage();
@@ -727,32 +711,27 @@ void ObxfAudioProcessor::initializeCallbacks()
 
 void ObxfAudioProcessor::mutatePatch()
 {
-    // edits still queued for the audio thread aren't in the active program yet
+    // start from the params, as the active program may not have the latest edits yet
+    auto before = std::make_shared<Program>();
+    Program mutated;
+
     for (auto *param : ObxfParams(*this))
     {
-        activeProgram.setValueById(param->paramID, param->convertTo0to1(param->get()));
+        const auto value = param->convertTo0to1(param->get());
+
+        before->setValueById(param->paramID, value);
+        mutated.setValueById(param->paramID, value);
     }
 
-    std::vector<std::pair<juce::String, float>> before;
-    before.reserve(activeProgram.values.size());
-
-    for (auto &p : activeProgram.values)
-    {
-        before.emplace_back(p.first, p.second.load());
-    }
-
-    if (!paramAlgos->mutate(activeProgram, mutateSections))
+    if (!paramAlgos->mutate(mutated, mutateSections))
         return;
 
     paramCoordinator->getParameterUpdateHandler().recordUndoableAction([this, before] {
-        for (auto &[id, val] : before)
-            activeProgram.setValueById(id, val);
-
-        processActiveProgramChanged();
+        applyProgramValues(*before);
         sendChangeMessage();
     });
 
-    processActiveProgramChanged();
+    applyProgramValues(mutated);
     sendChangeMessage();
 }
 
@@ -846,7 +825,18 @@ void ObxfAudioProcessor::setGlobalPitchBendRange(int range)
 
 void ObxfAudioProcessor::pushMatrixRowUpdate(int idx, const MatrixRow &row)
 {
-    matrixFifo.push(idx, row);
+    matrixRows.set(idx, row);
+}
+
+void ObxfAudioProcessor::applyMatrixChanges()
+{
+    auto *mb = synth.getMotherboard();
+
+    // matrix results are cached per voice, so an edited row has to be re-evaluated
+    if (matrixRows.applyChangesTo(mb->voiceMatrix)) [[unlikely]]
+    {
+        mb->recalculateAllMatrices();
+    }
 }
 
 //==============================================================================

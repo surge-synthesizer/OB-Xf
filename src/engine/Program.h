@@ -34,7 +34,7 @@ class Program
 
     void setToDefaultPatch()
     {
-        values.clear();
+        // the audio thread may be writing values, so never remove any
         for (const auto &param : ParameterList)
         {
             values[param.ID] = param.meta.naturalToNormalized01(param.meta.defaultVal);
@@ -68,6 +68,15 @@ class Program
 
     void setProject(const juce::String &newName) { project = newName; }
     juce::String getProject() const { return project; }
+
+    void copyMetadataFrom(const Program &other)
+    {
+        name = other.name;
+        author = other.author;
+        license = other.license;
+        category = other.category;
+        project = other.project;
+    }
 
     static std::vector<juce::String> availableCategories()
     {

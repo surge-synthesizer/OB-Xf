@@ -21,7 +21,10 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <bit>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <unordered_map>
 
@@ -791,53 +794,91 @@ inline void recalculateMatrix(const VoiceMatrix &matrix, const VoiceMatrixBases 
     }
 }
 
-// ---------------------------------------------------------------------------
-// Thread-safe UI→audio FIFO for matrix row updates
-// ---------------------------------------------------------------------------
-struct MatrixRowUpdate
-{
-    int index{-1};
-    MatrixRow row{};
-};
-
 /*
- * MatrixUpdateFifo: single-producer (UI), single-consumer (audio) FIFO for
- * pushing row edits from the message thread to processBlock.
+ * SharedMatrixRows: the patch's matrix rows, which any thread may read or write
+ * without a lock. The UI, patch loads, state saves and the Python bindings use
+ * this. The engine's VoiceMatrix belongs to the audio thread alone, which copies
+ * changes into it once per block with applyChangesTo, so voices never see the
+ * matrix change part way through a block.
+ *
+ * Each row is packed into one 64 bit atomic. MatrixRow itself is 12 bytes, and
+ * an atomic that size may quietly use a lock, while a 64 bit one is an ordinary
+ * load or store on everything we ship on.
+ *
+ * Writers store rows and then set `changed`. The audio thread clears `changed`
+ * and then reads the rows. The order matters: a write which lands during the
+ * copy is either picked up by it or leaves `changed` set for the next block, so
+ * it can't be lost. There is no queue to fill up, so any number of edits and
+ * loads can happen while audio is stopped, and the latest ones win.
+ *
+ * A single row is never seen half written, but the set of rows can be. A block
+ * which starts part way through a patch load may use some old rows and some new,
+ * and the next block puts that right.
  */
-template <int Capacity> class MatrixUpdateFifo
+class SharedMatrixRows
 {
   public:
-    MatrixUpdateFifo() : abstractFifo(Capacity) {}
+    MatrixRow get(int idx) const { return unpack(rows[idx].load()); }
 
-    bool push(int index, const MatrixRow &row)
+    void set(int idx, const MatrixRow &row)
     {
-        if (abstractFifo.getFreeSpace() == 0)
+        rows[idx].store(pack(row));
+        changed.store(true);
+    }
+
+    void load(const VoiceMatrix &matrix)
+    {
+        for (int i = 0; i < NUM_MATRIX_ROWS; ++i)
+        {
+            set(i, matrix.rows[i]);
+        }
+    }
+
+    VoiceMatrix snapshot() const
+    {
+        VoiceMatrix result;
+
+        for (int i = 0; i < NUM_MATRIX_ROWS; ++i)
+        {
+            result.rows[i] = get(i);
+        }
+
+        return result;
+    }
+
+    // Returns true if there was anything to apply
+    bool applyChangesTo(VoiceMatrix &matrix)
+    {
+        // plain load first, so an idle block does no atomic write
+        if (!changed.load() || !changed.exchange(false))
+        {
             return false;
-        auto scope = abstractFifo.write(1);
-        if (scope.blockSize1 > 0)
-            buffer[scope.startIndex1] = {index, row};
-        else if (scope.blockSize2 > 0)
-            buffer[scope.startIndex2] = {index, row};
+        }
+
+        matrix = snapshot();
         return true;
     }
 
-    bool hasElement() const { return abstractFifo.getNumReady() > 0; }
-
-    /* Call only after hasElement() returns true */
-    MatrixRowUpdate pop()
+  private:
+    static uint64_t pack(const MatrixRow &row)
     {
-        auto scope = abstractFifo.read(1);
-        if (scope.blockSize1 > 0)
-            return buffer[scope.startIndex1];
-        return buffer[scope.startIndex2];
+        return (static_cast<uint64_t>(row.source) << 48) |
+               (static_cast<uint64_t>(row.target) << 32) | std::bit_cast<uint32_t>(row.depth);
     }
 
-  private:
-    juce::AbstractFifo abstractFifo;
-    std::array<MatrixRowUpdate, Capacity> buffer{};
+    static MatrixRow unpack(uint64_t packed)
+    {
+        MatrixRow row;
+        row.source = static_cast<MatrixSource>((packed >> 48) & 0xFFFF);
+        row.target = static_cast<MatrixTarget>((packed >> 32) & 0xFFFF);
+        row.depth = std::bit_cast<float>(static_cast<uint32_t>(packed));
+        return row;
+    }
 
-    JUCE_DECLARE_NON_COPYABLE(MatrixUpdateFifo)
-    JUCE_DECLARE_NON_MOVEABLE(MatrixUpdateFifo)
+    static_assert(std::atomic<uint64_t>::is_always_lock_free);
+
+    std::array<std::atomic<uint64_t>, NUM_MATRIX_ROWS> rows{};
+    std::atomic<bool> changed{false};
 };
 
 #endif // OBXF_SRC_ENGINE_VOICEMATRIX_H

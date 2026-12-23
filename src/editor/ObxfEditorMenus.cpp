@@ -545,7 +545,6 @@ void ObxfAudioProcessorEditor::MenuActionCallback(int action)
     if (action == MenuAction::InitializePatch)
     {
         utils.initializePatch();
-        processor.processActiveProgramChanged();
     }
 
     if (action == MenuAction::LoadPatch)
@@ -600,7 +599,6 @@ void ObxfAudioProcessorEditor::MenuActionCallback(int action)
                             if (prev < 0)
                             {
                                 utils.initializePatch();
-                                processor.processActiveProgramChanged();
                             }
                             else
                             {
