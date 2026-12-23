@@ -43,10 +43,11 @@ if (WIN32)
             POST_BUILD
             WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
             COMMAND ${CMAKE_COMMAND} -E echo "Cleaning up windows goobits"
-            COMMAND ${CMAKE_COMMAND} -E rm -f "${OBXF_PRODUCT_DIR}/obxf.exp"
-            COMMAND ${CMAKE_COMMAND} -E rm -f "${OBXF_PRODUCT_DIR}/obxf.ilk"
-            COMMAND ${CMAKE_COMMAND} -E rm -f "${OBXF_PRODUCT_DIR}/obxf.lib"
-            COMMAND ${CMAKE_COMMAND} -E rm -f "${OBXF_PRODUCT_DIR}/obxf.pdb"
+            COMMAND ${CMAKE_COMMAND} -E rm -f "${OBXF_PRODUCT_DIR}/${TARGET_BASE}.exp"
+            COMMAND ${CMAKE_COMMAND} -E rm -f "${OBXF_PRODUCT_DIR}/${TARGET_BASE}.a64n.exp"
+            COMMAND ${CMAKE_COMMAND} -E rm -f "${OBXF_PRODUCT_DIR}/${TARGET_BASE}.ilk"
+            COMMAND ${CMAKE_COMMAND} -E rm -f "${OBXF_PRODUCT_DIR}/${TARGET_BASE}.lib"
+            COMMAND ${CMAKE_COMMAND} -E rm -f "${OBXF_PRODUCT_DIR}/${TARGET_BASE}.pdb"
             )
 endif ()
 
