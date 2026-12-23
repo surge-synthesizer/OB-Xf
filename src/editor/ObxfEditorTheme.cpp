@@ -832,8 +832,7 @@ void ObxfAudioProcessorEditor::createSpecialWidgets(const juce::XmlElement *doc)
                 bl->onChange = [this, bl, def] {
                     const int idx = bl->getSelectedItemIndex();
 
-                    MatrixRow before =
-                        processor.getSynth().getMotherboard()->voiceMatrix.rows[def.slotIndex];
+                    MatrixRow before = processor.matrixRows.get(def.slotIndex);
 
                     auto &ph = processor.getParamCoordinator().getParameterUpdateHandler();
 
@@ -869,8 +868,7 @@ void ObxfAudioProcessorEditor::createSpecialWidgets(const juce::XmlElement *doc)
                     return s.trimCharactersAtEnd(" %").getDoubleValue() / 100.0;
                 };
                 k->onDragStart = [this, def, safe = juce::Component::SafePointer(k)] {
-                    MatrixRow before =
-                        processor.getSynth().getMotherboard()->voiceMatrix.rows[def.slotIndex];
+                    MatrixRow before = processor.matrixRows.get(def.slotIndex);
                     auto &ph = processor.getParamCoordinator().getParameterUpdateHandler();
                     ph.recordUndoableAction([this, def, before, safe] {
                         processor.pushMatrixRowUpdate(def.slotIndex, before);
@@ -882,8 +880,7 @@ void ObxfAudioProcessorEditor::createSpecialWidgets(const juce::XmlElement *doc)
                     });
                 };
                 k->onValueChange = [this, k, def, safe = juce::Component::SafePointer(k)] {
-                    MatrixRow row =
-                        processor.getSynth().getMotherboard()->voiceMatrix.rows[def.slotIndex];
+                    MatrixRow row = processor.matrixRows.get(def.slotIndex);
 
                     if (!k->isDraggingNow())
                     {

@@ -88,28 +88,7 @@ void ObxfAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer,
 
     paramCoordinator->getParameterUpdateHandler().updateParameters();
 
-    {
-        auto *mb = synth.getMotherboard();
-        auto &vm = mb->voiceMatrix;
-        bool rowsChanged{false};
-
-        while (matrixFifo.hasElement()) [[unlikely]]
-        {
-            auto update = matrixFifo.pop();
-
-            if (update.index >= 0 && update.index < NUM_MATRIX_ROWS)
-            {
-                vm.rows[update.index] = update.row;
-                rowsChanged = true;
-            }
-        }
-
-        // matrix results are cached per voice, so an edited row has to be re-evaluated
-        if (rowsChanged) [[unlikely]]
-        {
-            mb->recalculateAllMatrices();
-        }
-    }
+    applyMatrixChanges();
 
     int samplePos = 0;
     const int numSamples = buffer.getNumSamples();
@@ -845,7 +824,18 @@ void ObxfAudioProcessor::setGlobalPitchBendRange(int range)
 
 void ObxfAudioProcessor::pushMatrixRowUpdate(int idx, const MatrixRow &row)
 {
-    matrixFifo.push(idx, row);
+    matrixRows.set(idx, row);
+}
+
+void ObxfAudioProcessor::applyMatrixChanges()
+{
+    auto *mb = synth.getMotherboard();
+
+    // matrix results are cached per voice, so an edited row has to be re-evaluated
+    if (matrixRows.applyChangesTo(mb->voiceMatrix)) [[unlikely]]
+    {
+        mb->recalculateAllMatrices();
+    }
 }
 
 //==============================================================================

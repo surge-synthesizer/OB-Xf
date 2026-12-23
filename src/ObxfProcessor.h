@@ -260,8 +260,10 @@ class ObxfAudioProcessor final
 
     void pushMatrixRowUpdate(int idx, const MatrixRow &row);
 
-    /* Capacity: enough for real edits onto rows as we drag depth */
-    MatrixUpdateFifo<NUM_MATRIX_ROWS * 64> matrixFifo;
+    // For whoever runs the engine, usually processBlock
+    void applyMatrixChanges();
+
+    SharedMatrixRows matrixRows;
 
     std::unique_ptr<Utils> utils;
 

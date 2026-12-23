@@ -222,3 +222,45 @@ TEST_CASE("Loading while the audio thread applies older edits gives the loaded v
         REQUIRE(processor.getActiveProgram().getValueById(id) == Approx(value).margin(tolerance));
     }
 }
+
+TEST_CASE("MPE matrix edits and loads before audio runs are kept", "[state]")
+{
+    juce::ScopedJuceInitialiser_GUI juceInitialiser;
+    ObxfAudioProcessor source, processor;
+
+    auto savedDepth = [](ObxfAudioProcessor &from) {
+        juce::MemoryBlock data;
+        from.getStateInformation(data);
+        const auto xml = juce::AudioProcessor::getXmlFromBinary(data.getData(),
+                                                                static_cast<int>(data.getSize()));
+        const auto *row = xml->getChildByName("program")
+                              ->getChildByName("VoiceMatrix")
+                              ->getChildByAttribute("idx", "3");
+        return row ? row->getDoubleAttribute("depth") : 0.0;
+    };
+
+    const MatrixRow row{MatrixSource::Lift, MatrixTarget::FilterCutoff, -0.75f};
+    source.pushMatrixRowUpdate(3, row);
+    REQUIRE(savedDepth(source) == Approx(-0.75));
+
+    juce::MemoryBlock data;
+    source.getStateInformation(data);
+
+    // more edits than any queue would hold
+    for (int i = 0; i < 2000; ++i)
+        processor.pushMatrixRowUpdate(3, {MatrixSource::Lift, MatrixTarget::Osc1Vol, 0.5f});
+
+    processor.setStateInformation(data.getData(), static_cast<int>(data.getSize()));
+    REQUIRE(savedDepth(processor) == Approx(-0.75));
+
+    juce::AudioBuffer<float> buffer(2, 64);
+    juce::MidiBuffer midi;
+    processor.prepareToPlay(48000.0, 64);
+    processor.processBlock(buffer, midi);
+
+    const auto &engineRow = processor.getSynth().getMotherboard()->voiceMatrix.rows[3];
+    REQUIRE(engineRow.source == row.source);
+    REQUIRE(engineRow.target == row.target);
+    REQUIRE(engineRow.depth == row.depth);
+    REQUIRE(savedDepth(processor) == Approx(-0.75));
+}

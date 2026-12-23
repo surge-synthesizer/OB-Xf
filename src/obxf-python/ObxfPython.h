@@ -163,27 +163,27 @@ class ObxfPyEngine
         row.target = matrixTargetFromString(target);
         row.depth = depth;
 
-        processor.getSynth().getMotherboard()->voiceMatrix.rows[idx] = row;
+        processor.pushMatrixRowUpdate(idx, row);
     }
 
     void clearMatrixRow(const std::string &dimension, int localIndex)
     {
         int idx = matrixRowIndex(matrixSourceFromString(dimension), localIndex);
-        processor.getSynth().getMotherboard()->voiceMatrix.rows[idx] = MatrixRow{};
+        processor.pushMatrixRowUpdate(idx, MatrixRow{});
     }
 
     void clearMatrixDimension(const std::string &dimension)
     {
         auto src = matrixSourceFromString(dimension);
         int base = matrixRowIndex(src, 0);
-        processor.getSynth().getMotherboard()->voiceMatrix.rows[base] = MatrixRow{};
-        processor.getSynth().getMotherboard()->voiceMatrix.rows[base + 1] = MatrixRow{};
+        processor.pushMatrixRowUpdate(base, MatrixRow{});
+        processor.pushMatrixRowUpdate(base + 1, MatrixRow{});
     }
 
     py::list getMatrix() const
     {
         py::list result;
-        const auto &rows = processor.getSynth().getMotherboard()->voiceMatrix.rows;
+        const auto rows = processor.matrixRows.snapshot().rows;
 
         // Only iterate the 8 managed rows
         const std::pair<MatrixSource, int> layout[] = {
@@ -319,6 +319,7 @@ class ObxfPyEngine
         {
             py::gil_scoped_release release;
             SynthEngine &synth = processor.getSynth();
+            processor.applyMatrixChanges();
             for (int i = 0; i < nSamples; ++i)
             {
                 float ls = 0.f, rs = 0.f;

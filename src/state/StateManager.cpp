@@ -73,7 +73,7 @@ void StateManager::getActiveProgramStateOnto(juce::XmlElement &xmlState) const
     xmlState.setAttribute(S("voiceCount"), MAX_VOICES);
     xmlState.setAttribute(S("programName"), prog.getName());
 
-    auto vmEl = audioProcessor->getSynth().getMotherboard()->voiceMatrix.toElement();
+    auto vmEl = audioProcessor->matrixRows.snapshot().toElement();
     xmlState.addChildElement(vmEl.release());
     xmlState.setAttribute(S("author"), prog.getAuthor());
     xmlState.setAttribute(S("license"), prog.getLicense());
@@ -239,11 +239,10 @@ void StateManager::setActiveProgramStateFrom(const juce::XmlElement &pnode, uint
     Program program;
     populateProgramFromXml(program, pnode, versionNumber);
 
-    auto *mb = audioProcessor->getSynth().getMotherboard();
+    VoiceMatrix matrix;
+    matrix.fromElement(pnode.getChildByName("VoiceMatrix"));
 
-    mb->voiceMatrix.fromElement(pnode.getChildByName("VoiceMatrix"));
-    mb->recalculateAllMatrices();
-
+    audioProcessor->matrixRows.load(matrix);
     audioProcessor->loadProgram(program);
 }
 
@@ -264,10 +263,7 @@ bool StateManager::loadFromMemoryBlock(juce::MemoryBlock &mb)
             OBLOG(state, "OB-Xd import: " << w);
         }
 
-        auto *mb = audioProcessor->getSynth().getMotherboard();
-
-        mb->voiceMatrix.fromElement(nullptr);
-        mb->recalculateAllMatrices();
+        audioProcessor->matrixRows.load(VoiceMatrix{});
         audioProcessor->loadProgram(program);
         audioProcessor->sendChangeMessage();
         return true;

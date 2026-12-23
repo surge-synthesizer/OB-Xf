@@ -721,7 +721,7 @@ void ObxfAudioProcessorEditor::syncUIFromState()
         }
     }
 
-    const auto &vm = processor.getSynth().getMotherboard()->voiceMatrix;
+    const auto vm = processor.matrixRows.snapshot();
 
     for (int i = 0; i < NUM_MATRIX_ROWS; ++i)
     {
