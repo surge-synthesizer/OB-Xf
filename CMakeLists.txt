@@ -37,6 +37,12 @@ if (CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang"
     string(APPEND CMAKE_OBJCXX_FLAGS " -Wno-#warnings")
 endif ()
 
+# gcc can use mm0 as scratch without emms, leaving x87 broken for the next plugin (#777)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+    message(STATUS "Disabling MMX on x86-64 gcc")
+    add_compile_options(-mno-mmx)
+endif()
+
 option(ENABLE_ASAN "Enable Address Sanitizer" OFF)
 option(ENABLE_TSAN "Enable Thread Sanitizer" OFF)
 option(COPY_PLUGIN_AFTER_BUILD "Copy plugin after build is complete" OFF)
