@@ -22,6 +22,7 @@
  */
 #include "SynthEngine.h"
 #include "MpeLags.h"
+#include "ObxfProcessor.h"
 
 #define CATCH_CONFIG_ENABLE_BENCHMARKING
 #include <catch2/catch2.hpp>
@@ -732,4 +733,10 @@ TEST_CASE("MPE lags: the master channel and non-MPE pressure reach every voice",
 
     REQUIRE(e.gatedOnChannel(2)->matrixSourceValues.channelPressure == 0.75f);
     REQUIRE(e.gatedOnChannel(5)->matrixSourceValues.channelPressure == 0.75f);
+}
+
+TEST_CASE("MPE: the processor tells the host it supports MPE", "[MPE]")
+{
+    ObxfAudioProcessor processor;
+    REQUIRE(processor.supportsMPE());
 }
