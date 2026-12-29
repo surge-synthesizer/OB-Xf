@@ -694,7 +694,10 @@ ObxdImporter::BankImportResult ObxdImporter::importBankFromFxb(
             }
 
             // Sanitize patch name for use as a filename.
-            juce::String safeName = prog.getName().replaceCharacters("\\/:*?\"<>|", " ").trim();
+            // replaceCharacters needs one replacement per character
+            const juce::String illegal{"\\/:*?\"<>|"};
+            const auto spaces = juce::String::repeatedString(" ", illegal.length());
+            juce::String safeName = prog.getName().replaceCharacters(illegal, spaces).trim();
 
             if (safeName.isEmpty())
             {

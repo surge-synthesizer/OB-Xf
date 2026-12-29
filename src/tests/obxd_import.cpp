@@ -491,3 +491,40 @@ TEST_CASE("ObxdImporter records dropped-parameter warnings", "[obxd]")
     };
     REQUIRE(contains("OCTAVE"));
 }
+
+TEST_CASE("ObxdImporter bank import replaces illegal filename characters with spaces", "[obxd]")
+{
+    const juce::String illegal{"\\/:*?\"<>|"};
+
+    juce::XmlElement root{"discoDSP"};
+    auto *programsNode = new juce::XmlElement("programs");
+    for (int i = 0; i < illegal.length(); ++i)
+    {
+        const auto name = "P" + juce::String(i) + illegal.substring(i, i + 1) + "x";
+        auto *progEl = new juce::XmlElement(makeDiscoDSPElement(name));
+        progEl->setTagName("program");
+        programsNode->addChildElement(progEl);
+    }
+    root.addChildElement(programsNode);
+    const auto fxb = wrapAsFBCh(root);
+
+    const juce::TemporaryFile temp;
+    const auto dest = temp.getFile();
+    const auto result = ObxdImporter::importBankFromFxb(fxb.getData(), fxb.getSize(), "Bank", dest,
+                                                        [](const Program &, juce::MemoryBlock &mb) {
+                                                            mb.append("x", 1);
+                                                            return true;
+                                                        });
+
+    juce::StringArray written, expected;
+    for (const auto &f : dest.getChildFile("Bank").findChildFiles(juce::File::findFiles, true))
+        written.add(f.getFileName());
+    written.sort(false);
+    dest.deleteRecursively();
+
+    for (int i = 0; i < illegal.length(); ++i)
+        expected.add("P" + juce::String(i) + " x.fxp");
+
+    REQUIRE(result.imported == illegal.length());
+    REQUIRE(written.joinIntoString("\n") == expected.joinIntoString("\n"));
+}
