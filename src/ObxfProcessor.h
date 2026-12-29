@@ -72,6 +72,8 @@ class ObxfAudioProcessor final
 
     bool isMidiEffect() const override;
 
+    bool supportsMPE() const override { return true; }
+
     double getTailLengthSeconds() const override;
 
     // This is the DAW program API
