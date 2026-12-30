@@ -19,6 +19,7 @@
 #ifndef OBXF_SRC_ENGINE_PARAMSCALES_H
 #define OBXF_SRC_ENGINE_PARAMSCALES_H
 
+#include <algorithm>
 #include <cmath>
 
 /*
@@ -26,6 +27,9 @@
  * modulation matrix can name the same curves the parameters use without
  * pulling in the rest of Utils.h.
  */
+
+// nan becomes 0
+inline static float clampNormalized(float v) { return v >= 0.f ? std::min(v, 1.f) : 0.f; }
 
 inline static float linsc(float param, const float min, const float max)
 {

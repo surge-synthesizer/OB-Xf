@@ -178,7 +178,7 @@ class Motherboard
 
     void setPolyphony(int count)
     {
-        auto newCount = std::min(count, MAX_VOICES);
+        auto newCount = std::clamp(count, 1, MAX_VOICES);
 
         if (newCount != totalVoiceCount)
         {
@@ -192,7 +192,7 @@ class Motherboard
 
     void setUnisonVoices(int count)
     {
-        auto newCount = std::min(count, MAX_VOICES);
+        auto newCount = std::clamp(count, 1, MAX_VOICES);
 
         if (newCount != unisonVoiceCount)
         {

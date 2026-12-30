@@ -652,7 +652,8 @@ struct VoiceMatrix
                     matrixSourceFromString(rowEl->getStringAttribute("source").toStdString());
                 rows[idx].target =
                     matrixTargetFromString(rowEl->getStringAttribute("target").toStdString());
-                rows[idx].depth = static_cast<float>(rowEl->getDoubleAttribute("depth", 0.0));
+                const auto depth = static_cast<float>(rowEl->getDoubleAttribute("depth", 0.0));
+                rows[idx].depth = std::isnan(depth) ? 0.f : std::clamp(depth, -1.f, 1.f);
             }
         }
     }

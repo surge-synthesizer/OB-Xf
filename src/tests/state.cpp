@@ -20,7 +20,10 @@
 
 #include <catch2/catch2.hpp>
 
+#include <array>
 #include <atomic>
+#include <cmath>
+#include <limits>
 #include <map>
 #include <thread>
 
@@ -285,4 +288,166 @@ TEST_CASE("Init Patch clears the MPE matrix", "[state]")
 
     processor.processBlock(buffer, midi);
     REQUIRE_FALSE(engineRow.isActive());
+}
+
+namespace
+{
+constexpr std::array outOfRange{-1.0,
+                                -0.05,
+                                2.0,
+                                5.0,
+                                20.0,
+                                1e30,
+                                -1e30,
+                                std::numeric_limits<double>::infinity(),
+                                std::numeric_limits<double>::quiet_NaN()};
+
+std::unique_ptr<juce::XmlElement> stateOf(ObxfAudioProcessor &processor)
+{
+    juce::MemoryBlock data;
+    processor.getStateInformation(data);
+    return juce::AudioProcessor::getXmlFromBinary(data.getData(), static_cast<int>(data.getSize()));
+}
+
+void loadState(ObxfAudioProcessor &processor, const juce::XmlElement &xml)
+{
+    juce::MemoryBlock data;
+    juce::AudioProcessor::copyXmlToBinary(xml, data);
+    processor.setStateInformation(data.getData(), static_cast<int>(data.getSize()));
+}
+
+bool playsFiniteAudio(ObxfAudioProcessor &processor)
+{
+    juce::AudioBuffer<float> buffer(2, 256);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::noteOn(1, 60, 0.8f), 0);
+    midi.addEvent(juce::MidiMessage::pitchWheel(1, 16383), 32);
+    midi.addEvent(juce::MidiMessage::noteOff(1, 60, 0.5f), 200);
+    processor.processBlock(buffer, midi);
+
+    for (int c = 0; c < buffer.getNumChannels(); ++c)
+        for (int i = 0; i < buffer.getNumSamples(); ++i)
+            if (!std::isfinite(buffer.getSample(c, i)))
+                return false;
+
+    return true;
+}
+
+void requireNormalized(ObxfAudioProcessor &processor)
+{
+    for (const auto &[id, value] : processor.getActiveProgram().values)
+    {
+        INFO(id << " = " << value.load());
+        REQUIRE((value.load() >= 0.f && value.load() <= 1.f));
+    }
+}
+} // namespace
+
+TEST_CASE("Out-of-range parameter values in a saved state are clamped", "[state]")
+{
+    juce::ScopedJuceInitialiser_GUI juceInitialiser;
+    ObxfAudioProcessor processor;
+    processor.prepareToPlay(48000.0, 256);
+
+    const auto good = stateOf(processor);
+    good->getChildByName("program")->setAttribute(juce::String(SynthParam::ID::Filter4PoleMode),
+                                                  1.0);
+    good->getChildByName("program")->setAttribute(juce::String(SynthParam::ID::Filter4PoleXpander),
+                                                  1.0);
+
+    for (const auto &info : ParameterList)
+    {
+        for (const auto value : outOfRange)
+        {
+            INFO(info.ID << " = " << value);
+
+            auto bad = *good;
+            bad.getChildByName("program")->setAttribute(info.ID, value);
+            loadState(processor, bad);
+
+            requireNormalized(processor);
+            REQUIRE(processor.getActiveProgram().getValueById(info.ID) == (value > 0 ? 1.f : 0.f));
+            REQUIRE(playsFiniteAudio(processor));
+        }
+    }
+}
+
+TEST_CASE("Out-of-range parameter values from the host are clamped", "[state]")
+{
+    juce::ScopedJuceInitialiser_GUI juceInitialiser;
+    ObxfAudioProcessor processor;
+    processor.prepareToPlay(48000.0, 256);
+
+    for (auto *param : ObxfAudioProcessor::ObxfParams(processor))
+    {
+        const auto before = param->convertTo0to1(param->get());
+
+        for (const auto value : outOfRange)
+        {
+            INFO(param->paramID << " = " << value);
+            param->setValueNotifyingHost(static_cast<float>(value));
+            REQUIRE(playsFiniteAudio(processor));
+
+            float sent{-1.f};
+            auto &handler = processor.getParamCoordinator().getParameterUpdateHandler();
+            handler.addParameterCallback(param->paramID, "test",
+                                         [&sent](float v, bool) { sent = v; });
+            handler.updateParameters(true);
+            handler.removeParameterCallback(param->paramID, "test");
+            REQUIRE((sent >= 0.f && sent <= 1.f));
+
+            requireNormalized(processor);
+        }
+
+        param->setValueNotifyingHost(before);
+    }
+}
+
+TEST_CASE("Out-of-range MPE matrix depths in a saved state are clamped", "[state]")
+{
+    juce::ScopedJuceInitialiser_GUI juceInitialiser;
+    ObxfAudioProcessor processor;
+    processor.prepareToPlay(48000.0, 256);
+    processor.pushMatrixRowUpdate(3, {MatrixSource::Strike, MatrixTarget::OscPitch, 0.5f});
+
+    const auto good = stateOf(processor);
+
+    for (const auto value : outOfRange)
+    {
+        INFO(value);
+
+        auto bad = *good;
+        bad.getChildByName("program")
+            ->getChildByName("VoiceMatrix")
+            ->getChildByAttribute("idx", "3")
+            ->setAttribute("depth", value);
+        loadState(processor, bad);
+
+        REQUIRE(std::abs(processor.matrixRows.get(3).depth) <= 1.f);
+        REQUIRE(playsFiniteAudio(processor));
+    }
+}
+
+TEST_CASE("Out-of-range pitch bend ranges in a saved state are clamped", "[state]")
+{
+    juce::ScopedJuceInitialiser_GUI juceInitialiser;
+    ObxfAudioProcessor processor;
+
+    const auto good = stateOf(processor);
+    const auto value = GENERATE(-1000000, 1000000);
+
+    auto bad = *good;
+    auto *extra = bad.getChildByName("dawExtraState")->getFirstChildElement();
+    extra->setAttribute("lockPitchBend", true);
+
+    for (const auto *name :
+         {"mpePitchBendRange", "lockedPitchBendDownRange", "lockedPitchBendUpRange"})
+        extra->setAttribute(name, value);
+
+    loadState(processor, bad);
+
+    const auto mpeRange = processor.getMidiHandler().mpePitchBendRange.load();
+    REQUIRE(mpeRange == (value < 0 ? 0 : MAX_MPE_BEND_RANGE));
+    REQUIRE(processor.lockedPBDownRange == (value < 0 ? 0 : MAX_BEND_RANGE));
+    REQUIRE(processor.lockedPBUpRange == (value < 0 ? 0 : MAX_BEND_RANGE));
 }

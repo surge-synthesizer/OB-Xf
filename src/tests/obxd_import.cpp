@@ -492,6 +492,26 @@ TEST_CASE("ObxdImporter records dropped-parameter warnings", "[obxd]")
     REQUIRE(contains("OCTAVE"));
 }
 
+TEST_CASE("ObxdImporter clamps out-of-range values", "[obxd]")
+{
+    const auto value = GENERATE(-1000.f, -0.05f, 2.f, 1e30f);
+    INFO(value);
+
+    auto xml = makeDiscoDSPElement();
+    for (int k = 0; k < PARAM_COUNT; ++k)
+        setXdParam(xml, k, value);
+
+    const auto mb = wrapAsFPCh(xml);
+    Program program;
+    REQUIRE(ObxdImporter::importSingleOnto(mb.getData(), mb.getSize(), program));
+
+    for (const auto &[id, v] : program.values)
+    {
+        INFO(id << " = " << v.load());
+        REQUIRE((v.load() >= 0.f && v.load() <= 1.f));
+    }
+}
+
 TEST_CASE("ObxdImporter bank import replaces illegal filename characters with spaces", "[obxd]")
 {
     const juce::String illegal{"\\/:*?\"<>|"};
