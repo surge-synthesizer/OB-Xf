@@ -204,13 +204,13 @@ class SynthEngine
     }
     void processPolyphony(float val)
     {
-        const int voices = 1 + static_cast<int>(val * MAX_VOICES);
+        const int voices = 1 + static_cast<int>(clampNormalized(val) * MAX_VOICES);
         synth.setPolyphony(voices);
     }
 
     void processUnisonVoices(float val)
     {
-        const int voices = 1 + static_cast<int>(val * MAX_VOICES);
+        const int voices = 1 + static_cast<int>(clampNormalized(val) * MAX_VOICES);
         synth.setUnisonVoices(voices);
     }
 
@@ -258,7 +258,7 @@ class SynthEngine
     }
     void processFilterXpanderMode(float val)
     {
-        const auto v = juce::roundToInt(val * (NUM_XPANDER_MODES - 1));
+        const auto v = juce::roundToInt(clampNormalized(val) * (NUM_XPANDER_MODES - 1));
         ForEachVoice(filter.par.xpanderMode = v);
     }
     void processUnison(float val) { synth.unison = val >= 0.5f; }
@@ -270,6 +270,7 @@ class SynthEngine
     void processVolume(float val) { synth.volume = linsc(val, 0.f, 0.30f); }
     void processLFO1Rate(float val)
     {
+        val = clampNormalized(val);
         synth.globalLFO.setRate(logsc(val, 0.f, 250.f, 3775.f));
         synth.globalLFO.setRateNormalized(val);
     }
@@ -325,6 +326,7 @@ class SynthEngine
 
     void processLFO2Rate(float val)
     {
+        val = clampNormalized(val);
         const auto v = logsc(val, 0.f, 250.f, 3775.f);
         ForEachVoice(lfo2.setRate(v));
         ForEachVoice(lfo2.setRateNormalized(val));

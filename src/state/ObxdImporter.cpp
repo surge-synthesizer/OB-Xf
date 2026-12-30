@@ -27,6 +27,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "Constants.h"
+#include "ParamScales.h"
 #include "ParameterList.h"
 #include "SynthParam.h"
 #include "configuration.h"
@@ -151,10 +152,10 @@ float readObxdAttribute(const juce::XmlElement &e, int k, float fallback = 0.f)
 {
     const auto vKey = "Val_" + juce::String(k);
     if (e.hasAttribute(vKey))
-        return static_cast<float>(e.getDoubleAttribute(vKey, fallback));
+        return clampNormalized(static_cast<float>(e.getDoubleAttribute(vKey, fallback)));
     const auto bareKey = juce::String(k);
     if (e.hasAttribute(bareKey))
-        return static_cast<float>(e.getDoubleAttribute(bareKey, fallback));
+        return clampNormalized(static_cast<float>(e.getDoubleAttribute(bareKey, fallback)));
     return fallback;
 }
 

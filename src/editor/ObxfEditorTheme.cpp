@@ -236,7 +236,10 @@ void ObxfAudioProcessorEditor::createComponentsFromXml(const juce::XmlElement *d
     // fall back to panel 0 so widgets aren't left permanently hidden
     auto showPanelWithFallback = [&](PanelGroup &group, auto &state) -> int {
         const auto requestedPanel = static_cast<int>(state);
-        const auto &selector = group.panels[requestedPanel].selectorWidget;
+        const bool panelExists =
+            requestedPanel >= 0 && requestedPanel < static_cast<int>(group.panels.size());
+        const auto selector =
+            panelExists ? group.panels[requestedPanel].selectorWidget : std::string();
         const bool selectorExists = !selector.empty() && componentMap.count(selector);
         const int actualPanel = selectorExists ? requestedPanel : 0;
 

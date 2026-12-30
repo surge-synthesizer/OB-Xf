@@ -17,6 +17,7 @@
  */
 
 #include "ParameterUpdateHandler.h"
+#include "ParamScales.h"
 #include "SynthParam.h"
 #include "ObxfProcessor.h"
 
@@ -92,7 +93,8 @@ ParameterUpdateHandler::~ParameterUpdateHandler()
 void ParameterUpdateHandler::parameterValueChanged(int parameterIndex, float newValue)
 {
     const auto paramID = indexToID[parameterIndex];
-    queueParameterChange(paramID, newValue);
+    // juce clamps the value it stores but not the one it sends here
+    queueParameterChange(paramID, clampNormalized(newValue));
 }
 
 bool ParameterUpdateHandler::addParameterCallback(const juce::String &ID,
@@ -164,7 +166,7 @@ void ParameterUpdateHandler::updateParameters(bool force)
         std::for_each(callbacks.begin(), callbacks.end(), [this](auto &p) {
             if (auto *param = getParameter(p.first))
             {
-                float value = param->getValue();
+                const float value = clampNormalized(param->getValue());
 
                 OBLOG(paramSet, "FORCE: " << p.first << "=" << value);
                 for (auto &[_, cb] : p.second)
@@ -178,6 +180,8 @@ void ParameterUpdateHandler::forceSingleParameterCallback(const juce::String &pa
                                                           float newValue)
 {
     std::lock_guard<std::mutex> cblg(callbackMutex);
+
+    newValue = clampNormalized(newValue);
 
     if (auto it = callbacks.find(paramID); it != callbacks.end())
         for (auto &[_, cb] : it->second)

@@ -530,3 +530,36 @@ TEST_CASE("Engine golden renders", "[.][engine-golden]")
         REQUIRE(reportFile.replaceWithText(report));
     }
 }
+
+TEST_CASE("Engine voice counts, xpander mode and LFO rates stay in range", "[engine]")
+{
+    auto engine = std::make_unique<SynthEngine>();
+    engine->setSampleRate(goldenSampleRate);
+    auto *mb = engine->getMotherboard();
+
+    for (const auto value : {-1.f, -0.05f, 2.f, 20.f})
+    {
+        INFO(value);
+
+        engine->processPolyphony(value);
+        REQUIRE(mb->getTotalVoiceCount() >= 1);
+        REQUIRE(mb->getTotalVoiceCount() <= MAX_VOICES);
+
+        engine->processUnison(1.f);
+        engine->processUnisonVoices(value);
+        REQUIRE(mb->voicesPerKey() >= 1);
+        REQUIRE(mb->voicesPerKey() <= MAX_VOICES);
+
+        engine->processFilterXpanderMode(value);
+        REQUIRE(mb->voices[0].filter.par.xpanderMode < NUM_XPANDER_MODES);
+
+        engine->processLFO1Rate(value);
+        engine->processLFO2Rate(value);
+        engine->processNoteOn(60, 0.8f, 0);
+        float l{0.f}, r{0.f};
+        for (int i = 0; i < 256; ++i)
+            engine->processSample(&l, &r);
+        REQUIRE(std::isfinite(l));
+        REQUIRE(std::isfinite(r));
+    }
+}

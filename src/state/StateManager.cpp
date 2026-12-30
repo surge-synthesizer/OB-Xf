@@ -137,7 +137,8 @@ void StateManager::populateProgramFromXml(Program &program, const juce::XmlEleme
 
         if (e.hasAttribute(paramId))
         {
-            value = static_cast<float>(e.getDoubleAttribute(paramId, program.values[paramId]));
+            value = clampNormalized(
+                static_cast<float>(e.getDoubleAttribute(paramId, program.values[paramId])));
         }
         else
         {
@@ -399,7 +400,8 @@ void StateManager::DAWExtraState::fromElement(const juce::XmlElement *e)
     impliedScaleFactor = e->getDoubleAttribute("impliedScaleFactor", 1.0);
 
     mpeEnabled = e->getBoolAttribute("mpeEnabled", false);
-    mpePitchBendRange = e->getIntAttribute("mpePitchBendRange", 48);
+    mpePitchBendRange =
+        std::clamp(e->getIntAttribute("mpePitchBendRange", 48), 0, MAX_MPE_BEND_RANGE);
     mpeBendSmoothingMs = e->getIntAttribute("mpeBendSmoothingMs", MPE_BEND_SMOOTHING_MS);
 
     // default should be all sections enabled
@@ -411,8 +413,10 @@ void StateManager::DAWExtraState::fromElement(const juce::XmlElement *e)
     dynamicMTSESP = e->getBoolAttribute("dynamicMTSESP", false);
 
     lockPitchBend = e->getBoolAttribute("lockPitchBend", false);
-    pitchBendDownRange = e->getIntAttribute("lockedPitchBendDownRange", 2);
-    pitchBendUpRange = e->getIntAttribute("lockedPitchBendUpRange", 2);
+    pitchBendDownRange =
+        std::clamp(e->getIntAttribute("lockedPitchBendDownRange", 2), 0, MAX_BEND_RANGE);
+    pitchBendUpRange =
+        std::clamp(e->getIntAttribute("lockedPitchBendUpRange", 2), 0, MAX_BEND_RANGE);
 }
 
 std::unique_ptr<juce::XmlElement> StateManager::DAWExtraState::toElement() const
